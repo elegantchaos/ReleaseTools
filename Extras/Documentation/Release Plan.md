@@ -15,3 +15,4 @@ These items have no target release yet. The existing roadmap order is preserved.
 | [LG1: Logger Dependency Review](../Work/LG1%20Logger%20Dependency%20Review.md) | Proposed | |
 | [UP1: Retain Upload Diagnostics](../Work/UP1%20Retain%20Upload%20Diagnostics.md) | Proposed | |
 | [UP2: Report Unclassified Upload Failures](../Work/UP2%20Report%20Unclassified%20Upload%20Failures.md) | Proposed | UP1 |
+| [SG1: Signing Through the API Key](../Work/SG1%20Signing%20Through%20the%20API%20Key.md) | Proposed | |
