@@ -11,3 +11,4 @@
 - [2026-10-21: Plugin retirement and test executable freshness](2026-10-21-plugin-retirement-and-test-freshness.md)
 - [2026-10-22: Swift 6.2 release-test entry point failure](2026-10-22-swift62-release-test-entrypoint.md)
 - [2026-11-19: Upload Failure and Roadmap Migration](2026-11-19-upload-failure-and-roadmap-migration.md) moved the backlog and full review to their new homes and recorded two proposed upload diagnostics items.
+- [2026-12-17: App Store Connect Metadata Planning](2026-12-17-app-store-connect-metadata.md) records work items for upload-time test notes, App Store release text, and screenshot refresh.

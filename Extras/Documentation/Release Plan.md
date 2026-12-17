@@ -4,11 +4,14 @@ The [roadmap](../../ROADMAP.md) describes the direction of ReleaseTools. This pl
 
 ## Unassigned
 
-These items have no target release yet. The existing roadmap order is preserved. Upload diagnostics appear in dependency order.
+These items have no target release yet. Related items appear in dependency order.
 
 | Item | Status | Depends on |
 | --- | --- | --- |
-| [TF1: Post-Upload TestFlight Automation](../Work/TF1%20Post-Upload%20TestFlight%20Automation.md) | Proposed | |
+| [TF2: What to Test on Upload](../Work/TF2%20What%20to%20Test%20on%20Upload.md) | Proposed | |
+| [TF1: Post-Upload TestFlight Automation](../Work/TF1%20Post-Upload%20TestFlight%20Automation.md) | Proposed | TF2 |
+| [MD1: App Store Release Text](../Work/MD1%20App%20Store%20Release%20Text.md) | Proposed | TF2 |
+| [MD2: App Store Screenshot Refresh](../Work/MD2%20App%20Store%20Screenshot%20Refresh.md) | Proposed | MD1 |
 | [PL1: Platform Argument Expansion](../Work/PL1%20Platform%20Argument%20Expansion.md) | Proposed | |
 | [SU1: Open App Store Connect After Submission](../Work/SU1%20Open%20App%20Store%20Connect%20After%20Submission.md) | Proposed | |
 | [SP1: Subprocess API Adoption](../Work/SP1%20Subprocess%20API%20Adoption.md) | Proposed | |
