@@ -13,6 +13,7 @@ These items have no target release yet. Related items appear in dependency order
 | [MD1: App Store Release Text](../Work/MD1%20App%20Store%20Release%20Text.md) | Proposed | TF2 |
 | [MD2: App Store Screenshot Refresh](../Work/MD2%20App%20Store%20Screenshot%20Refresh.md) | Proposed | MD1 |
 | [PL1: Platform Argument Expansion](../Work/PL1%20Platform%20Argument%20Expansion.md) | Proposed | |
+| [RV1 — Submit Builds for App Review](../Work/RV1%20Submit%20Builds%20for%20App%20Review.md) | Proposed | |
 | [SU1: Open App Store Connect After Submission](../Work/SU1%20Open%20App%20Store%20Connect%20After%20Submission.md) | Proposed | |
 | [SP1: Subprocess API Adoption](../Work/SP1%20Subprocess%20API%20Adoption.md) | Proposed | |
 | [LG1: Logger Dependency Review](../Work/LG1%20Logger%20Dependency%20Review.md) | Proposed | |
