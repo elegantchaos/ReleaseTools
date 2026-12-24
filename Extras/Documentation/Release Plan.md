@@ -20,3 +20,14 @@ These items have no target release yet. Related items appear in dependency order
 | [UP1: Retain Upload Diagnostics](../Work/UP1%20Retain%20Upload%20Diagnostics.md) | Proposed | |
 | [UP2: Report Unclassified Upload Failures](../Work/UP2%20Report%20Unclassified%20Upload%20Failures.md) | Proposed | UP1 |
 | [SG1: Signing Through the API Key](../Work/SG1%20Signing%20Through%20the%20API%20Key.md) | Proposed | |
+| [CI2: Release from CI](../Work/CI2%20Release%20from%20CI.md) | Proposed | SG1 |
+| [CI1: Runner Without a Login Session](../Work/CI1%20Runner%20Without%20a%20Login%20Session.md) | Proposed | |
+
+## Later
+
+The [CI Runner Plan](CI%20Runner%20Plan.md) explains when these would be needed.
+
+| Item | Status | Depends on |
+| --- | --- | --- |
+| [SG2: Automated Profile Management](../Work/SG2%20Automated%20Profile%20Management.md) | Parked | SG1 |
+| [CI3: UI Tests in a Virtual Machine](../Work/CI3%20UI%20Tests%20in%20a%20Virtual%20Machine.md) | Parked | CI1 |
