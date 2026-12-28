@@ -13,4 +13,4 @@ When an App Store Connect API key and issuer are configured, `rt archive` and `r
 
 The [implementation and archive probes](../Journal/2026-12-28-api-key-signing.md) cover key discovery, provisioning and upload. The [README](../../README.md#app-store-connect-signing) describes permissions and local signing requirements.
 
-Verify the next authorised Bookish submission from a shell without Xcode account access. Check archive and export separately for access to local signing identities. The original export reported "No Accounts" and missing Mac App and Mac Installer Distribution certificates.
+[Bookish build 294](../Journal/2026-12-28-api-key-signing.md#bookish-export-check) archived on both platforms. Apple denied cloud signing at export with error 7495. Retry both exports with a key authorised for cloud distribution before the next authorised submission. Locked-keychain archive behaviour remains unverified.

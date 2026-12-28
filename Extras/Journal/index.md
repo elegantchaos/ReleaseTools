@@ -13,4 +13,4 @@
 - [2026-11-19: Upload Failure and Roadmap Migration](2026-11-19-upload-failure-and-roadmap-migration.md) moved the backlog and full review to their new homes and recorded two proposed upload diagnostics items.
 - [2026-12-17: App Store Connect Metadata Planning](2026-12-17-app-store-connect-metadata.md) records work items for upload-time test notes, App Store release text, and screenshot refresh.
 - [2026-12-18 App Store Connect App Review Submission Planning](2026-12-18-app-review-submission.md) records the proposed `rt review` command.
-- [2026-12-28: API Key Signing](2026-12-28-api-key-signing.md)
+- [2026-12-28: API Key Signing](2026-12-28-api-key-signing.md) records successful Bookish archives and denied cloud signing on both platforms.

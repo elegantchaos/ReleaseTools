@@ -5,3 +5,9 @@
 The key authenticates requests. A separate signing identity signs the code. A minimal Xcode 27.3 project with an ad hoc signing override archived on macOS with an empty team. On iOS the same approach failed because Xcode required a development certificate. We retained project signing settings. Forcing an unsigned archive risks losing entitlements.
 
 The CLI tests substitute local tools and an archive fixture. The remaining check is a real submission from a shell without access to the Xcode account token, including whether the project needs a local signing identity. No release was uploaded.
+
+## Bookish Export Check
+
+Ran the validated ReleaseTools executable from `a1a50cb` in the agent shell against Bookish `v1.0.0-294` (`776fef3d`) in an isolated worktree. Both macOS and iOS archives contained build 294 of Leaves.app, signed with Apple Development. Both passed `codesign --verify --deep --strict`. The keychain state was left alone, so this does not establish that archiving works with a locked keychain.
+
+Both App Store Connect exports returned exit 70. Apple's distribution logs reported `FORBIDDEN_ERROR` (7495) for access to cloud-managed distribution certificates. Xcode also found no usable local Mac App Distribution, Mac Installer Distribution or iOS Distribution identity. No upload was attempted. Retry export from the existing archives with an authorised key before trying another submission.
