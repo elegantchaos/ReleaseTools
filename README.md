@@ -279,3 +279,15 @@ Each config file uses the same schema:
 Add `.rt/local/` to your repository’s `.gitignore` to keep private overrides out of source control.
 
 We support building for multiple platforms, but only one at a time. To tell rt which platform to build for, use an optional argument `--platform=macOS|iOS|tvOS|watchOS`. If you don't supply the platform, it defaults to `macOS`.
+
+## App Store Connect signing
+
+By default, `rt archive` and `rt export` use the Xcode account. A normal `rt submit` uses the API key only for upload. Set `settings.apiKey` (key ID) and `settings.apiIssuer` (issuer ID) in private configuration or pass `--api-key` and `--api-issuer`. Supplying credentials alone leaves signing unchanged. The commands `submit`, `upload`, `notarize` and `wait` require both identifiers before starting work.
+
+To use the upload key for Xcode provisioning and cloud signing, pass `--use-api-key-for-signing` to `archive`, `export` or `submit`. For example, `rt export --platform iOS --use-api-key-for-signing` exports an existing archive without uploading. To opt in persistently, add `"useApiKeyForSigning": true` to the `settings` object in `.rt/local/config.json`. The command line takes precedence, so `--no-use-api-key-for-signing` restores account signing for one run.
+
+With API key signing enabled, missing credentials or a missing key file stop the command before Xcode runs. Keep `AuthKey_<ID>.p8` out of source control. ReleaseTools selects the first readable regular file (including a symlink to one) in `./private_keys`, `~/private_keys`, `~/.private_keys`, `~/.appstoreconnect/private_keys`, then the directory named by `API_PRIVATE_KEYS_DIR`. It passes the path to Xcode and, during submission, to altool. Standalone uploads and default submissions leave key discovery to altool. Keep command logs private because they include the path and identifiers.
+
+The key authenticates requests to Apple. [Cloud signing](https://developer.apple.com/videos/play/wwdc2021/10204/) uses a separate distribution certificate. Check [cloud distribution permissions](https://developer.apple.com/documentation/appstoreconnectapi/userrole) if upload works but signing fails. Admin has App Store distribution access by default. Developer ID distribution requires separate access.
+
+This avoids relying on a saved Xcode account token. The project still controls archive signing, and [Xcode can select a local distribution identity](https://developer.apple.com/help/account/certificates/cloud-managed-certificates/). A local signing key can still require an unlocked keychain.

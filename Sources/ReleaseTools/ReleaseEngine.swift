@@ -33,10 +33,13 @@ final class ReleaseEngine {
   var scheme: String = ""
 
   /// The App Store Connect API key identifier.
-  var apiKey: String = ""
+  private(set) var apiKey = ""
 
   /// The App Store Connect API issuer identifier.
-  var apiIssuer: String = ""
+  private(set) var apiIssuer = ""
+
+  /// The file selected once for provisioning and upload.
+  private(set) var apiKeyURL: URL?
 
   /// The package name inferred from the repository directory.
   var package: String = ""
@@ -55,8 +58,7 @@ final class ReleaseEngine {
     root rootURL: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath),
     options: CommonOptions,
     scheme: SchemeOption? = nil,
-    apiKey: ApiKeyOption? = nil,
-    apiIssuer: ApiIssuerOption? = nil,
+    authentication: Authentication? = nil,
     platform: PlatformOption? = nil,
     setDefaultPlatform: Bool = true
   ) async throws {
@@ -102,25 +104,39 @@ final class ReleaseEngine {
       platform: self.platform
     )
 
-    if apiKey != nil {
-      if let key = apiKey?.key ?? getSettings().apiKey {
-        self.apiKey = key
-      }
+    guard let authentication else { return }
+    let settings = configReader.settings
+    let credentials: CredentialOptions
+    let signWithKey: Bool
+    switch authentication {
+      case .required(let options):
+        credentials = options
+        signWithKey = false
+      case .provisioning(let signing), .submission(let signing):
+        signWithKey = signing.useApiKeyForSigning ?? settings.useApiKeyForSigning ?? false
+        if case .provisioning = authentication, !signWithKey { return }
+        credentials = signing.credentials
     }
 
-    if apiIssuer != nil {
-      if let issuer = apiIssuer?.issuer ?? getSettings().apiIssuer {
-        self.apiIssuer = issuer
-      }
+    apiKey = credentials.key ?? settings.apiKey ?? ""
+    apiIssuer = credentials.issuer ?? settings.apiIssuer ?? ""
+    guard !apiKey.isEmpty, !apiIssuer.isEmpty else { throw Error.apiKeyAndIssuer }
+    if signWithKey {
+      apiKeyURL = try configPaths.privateKeyURL(id: apiKey)
     }
+  }
 
-    if apiKey != nil || apiIssuer != nil {
-      // Reject partially configured App Store Connect credentials.
-      if self.apiKey.isEmpty != self.apiIssuer.isEmpty {
-        throw Error.apiKeyAndIssuer
-      }
+  /// Uses the Xcode account unless API key signing was explicitly enabled.
+  var provisioningArguments: [String] {
+    var arguments = ["-allowProvisioningUpdates"]
+    if let apiKeyURL {
+      arguments += [
+        "-authenticationKeyPath", apiKeyURL.path,
+        "-authenticationKeyID", apiKey,
+        "-authenticationKeyIssuerID", apiIssuer,
+      ]
     }
-
+    return arguments
   }
 
   /// The compressed exported application.
@@ -227,12 +243,24 @@ final class ReleaseEngine {
 }
 
 extension ReleaseEngine {
+  /// Determines when the command needs credentials and whether Xcode may use them.
+  enum Authentication {
+    /// Archive or export needs credentials only for API key provisioning.
+    case provisioning(SigningOptions)
+
+    /// Submission always needs upload credentials and can reuse them for signing.
+    case submission(SigningOptions)
+
+    /// A service request requires credentials without invoking Xcode.
+    case required(CredentialOptions)
+  }
+
   /// Common release workflow failures surfaced by the engine.
   enum Error: Swift.Error, LocalizedError, Sendable, Equatable {
     /// A command needed a workspace and no workspace could be inferred.
     case missingWorkspace
 
-    /// App Store Connect credentials were supplied incompletely.
+    /// The command requires both an API key ID and an issuer.
     case apiKeyAndIssuer
 
     /// A command needed a scheme and no default was configured.
@@ -287,7 +315,7 @@ extension ReleaseEngine {
               }
             }
 
-            A corresponding .p8 key file should be stored in ~/.appstoreconnect/private_keys/
+            Store AuthKey_<ID>.p8 in one of the private key directories listed in the README.
             See https://appstoreconnect.apple.com/access/api to generate a key.
             """
         case .noDefaultScheme(let platform):

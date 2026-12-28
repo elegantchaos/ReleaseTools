@@ -43,7 +43,8 @@ struct RTConfigReader {
     BasicSettings(
       keychain: config.string(forKey: "settings.keychain"),
       apiKey: config.string(forKey: "settings.apiKey", isSecret: true),
-      apiIssuer: config.string(forKey: "settings.apiIssuer", isSecret: true)
+      apiIssuer: config.string(forKey: "settings.apiIssuer", isSecret: true),
+      useApiKeyForSigning: config.bool(forKey: "settings.useApiKeyForSigning")
     )
   }
 }

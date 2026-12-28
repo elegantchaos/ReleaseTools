@@ -25,7 +25,7 @@ final class TestRepo {
   let rt: Runner
 
   /// Create a new test repository in a temporary directory
-  init() async throws {
+  init(environment: (URL) -> [String: String] = { _ in ProcessInfo.processInfo.environment }) async throws {
     // Each test repository is isolated to keep command tests deterministic.
     let tempURL = URL(fileURLWithPath: NSTemporaryDirectory())
       .appendingPathComponent("ReleaseToolsTests-\(UUID().uuidString)")
@@ -47,7 +47,7 @@ final class TestRepo {
       .appending(path: "rt")
     try #require(FileManager.default.isExecutableFile(atPath: rtURL.path), "Missing current-build executable: \(rtURL.path)")
 
-    let rtRunner = Runner(for: rtURL)
+    let rtRunner = Runner(for: rtURL, environment: environment(tempURL))
     rtRunner.cwd = tempURL
     self.rt = rtRunner
 

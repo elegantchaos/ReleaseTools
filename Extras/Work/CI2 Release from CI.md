@@ -13,7 +13,7 @@ A manually started GitHub Actions job on a self-hosted runner, with nobody logge
 
 The job creates and unlocks a temporary keychain, imports any signing identities, allows `codesign` to use them without a prompt, and deletes the keychain in a step that always runs. It must restore the previous keychain search list.
 
-`rt` reads the key ID and issuer from options or `.rt` configuration files. Decide whether it should also read them, and the key file's path, from the environment, so a job does not have to write a configuration file or put a shared key in the home directory.
+Run `rt submit` with `--use-api-key-for-signing`, because the runner has no Xcode account. Write the key file to a temporary directory and name it in `API_PRIVATE_KEYS_DIR`, which `rt` searches after the standard locations. The key ID and issuer come from options or `.rt` configuration files. Decide whether `rt` should also read them from the environment.
 
 `archive` requires a version tag at `HEAD`, so the checkout must fetch tags. Decide whether the job creates the tag or runs from an existing one.
 

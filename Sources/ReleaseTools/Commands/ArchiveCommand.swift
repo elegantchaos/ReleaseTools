@@ -15,6 +15,9 @@ struct ArchiveCommand: AsyncParsableCommand {
   /// Scheme selection supplied on the command line.
   @OptionGroup() var scheme: SchemeOption
 
+  /// Credentials and provisioning preference for Xcode.
+  @OptionGroup var signing: SigningOptions
+
   /// Target platform supplied on the command line.
   @OptionGroup() var platform: PlatformOption
 
@@ -34,6 +37,7 @@ struct ArchiveCommand: AsyncParsableCommand {
     let engine = try await ReleaseEngine(
       options: options,
       scheme: scheme,
+      authentication: .provisioning(signing),
       platform: platform,
     )
 
@@ -53,7 +57,6 @@ struct ArchiveCommand: AsyncParsableCommand {
       "-scheme", engine.scheme,
       "archive",
       "-archivePath", engine.archiveURL.path,
-      "-allowProvisioningUpdates",
       "INFOPLIST_PREFIX_HEADER=\(infoHeaderPath)",
       "INFOPLIST_PREPROCESS=YES",
       "RT_BUILD=\(buildInfo.build)",
@@ -61,6 +64,7 @@ struct ArchiveCommand: AsyncParsableCommand {
       "RT_VERSION=\(buildInfo.version)",
     ]
 
+    args += engine.provisioningArguments
     if let config = xcconfig {
       args.append(contentsOf: ["-xcconfig", config])
     }

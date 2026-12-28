@@ -11,7 +11,7 @@ With manual signing selected, `rt export` finds every bundle ID in the archive, 
 
 ## Notes
 
-Parked because SG1 may make it unnecessary. Resume if cloud signing needs a more powerful key than is acceptable in CI, or if automatic signing proves unreliable there.
+Parked until SG1's remaining check shows which keys can sign. Resume if cloud signing needs a more powerful key than is acceptable in CI, or if automatic signing proves unreliable there.
 
 Profiles must never need managing by hand. If that cannot be achieved, do not add manual signing.
 

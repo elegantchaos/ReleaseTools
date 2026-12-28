@@ -5,7 +5,7 @@
 
 import Foundation
 
-/// Resolves canonical configuration file locations for project and user scopes.
+/// Locates configuration files and App Store Connect keys using one snapshot of the project root, home directory and environment.
 struct RTConfigPaths {
   /// Repository directory containing project configuration.
   let rootURL: URL
@@ -54,6 +54,30 @@ struct RTConfigPaths {
   /// The global private configuration directory.
   var globalLocalDirectoryURL: URL {
     globalDirectoryURL.appendingPathComponent("local")
+  }
+
+  /// Finds the first readable key in the search order advertised by altool.
+  func privateKeyURL(id: String) throws -> URL {
+    var directories = [
+      rootURL.appending(path: "private_keys"),
+      homeURL.appending(path: "private_keys"),
+      homeURL.appending(path: ".private_keys"),
+      homeURL.appending(path: ".appstoreconnect/private_keys"),
+    ]
+    if let path = environment["API_PRIVATE_KEYS_DIR"], !path.isEmpty {
+      directories.append(URL(filePath: path, directoryHint: .isDirectory, relativeTo: rootURL))
+    }
+
+    let name = "AuthKey_\(id).p8"
+    for directory in directories {
+      let url = directory.appending(component: name)
+      if FileManager.default.isReadableFile(atPath: url.path),
+        try url.resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey]).isRegularFile ?? false
+      {
+        return url
+      }
+    }
+    throw Error.missingPrivateKey(name, directories)
   }
 
   /// Candidate configuration files ordered from most specific to least specific.
@@ -135,5 +159,21 @@ struct RTConfigPaths {
       .appendingPathComponent("platforms")
       .appendingPathComponent(platform)
       .appendingPathExtension("json")
+  }
+}
+
+extension RTConfigPaths {
+  /// Failures locating App Store Connect credentials.
+  enum Error: Swift.Error, LocalizedError, Equatable {
+    /// No readable key file was found in the searched directories.
+    case missingPrivateKey(String, [URL])
+
+    /// Identifies the required file and the locations checked.
+    var errorDescription: String? {
+      switch self {
+        case .missingPrivateKey(let name, let directories):
+          "No readable \(name) found. Searched:\n" + directories.map(\.path).joined(separator: "\n")
+      }
+    }
   }
 }

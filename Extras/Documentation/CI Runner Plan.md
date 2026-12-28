@@ -12,7 +12,7 @@ This plan covers a self-hosted Mac runner that can build, test and release priva
 | If needed | [SG2: Automated Profile Management](../Work/SG2%20Automated%20Profile%20Management.md) | Releases, if SG1's signing is unsuitable |
 | If needed | [CI3: UI Tests in a Virtual Machine](../Work/CI3%20UI%20Tests%20in%20a%20Virtual%20Machine.md) | Mac UI tests |
 
-Stages 1 and 2 are independent. Everything else can wait until there is a use for it.
+Stages 1 and 2 are independent. SG1's opt-in mode is in `rt`, but the item is parked until a key authorised for cloud distribution is available. Everything else can wait until there is a use for it.
 
 ## Running Without a Login
 
@@ -32,7 +32,7 @@ These are expectations and have not been tested.
 
 The preference is to keep `rt`'s automatic signing. Manual signing is acceptable only if `rt` creates and renews the profiles itself.
 
-1. **Automatic signing with the API key (SG1).** `xcodebuild` manages profiles and can use a cloud-managed distribution certificate. This is the smallest change. Developers [report](https://developer.apple.com/forums/thread/698117) that cloud signing needs a key with the Admin role, which is a powerful credential to give a CI job.
+1. **Automatic signing with the API key (SG1).** With `--use-api-key-for-signing`, `xcodebuild` manages profiles and can use a cloud-managed distribution certificate. In a [live check](../Journal/2026-12-28-api-key-signing.md#export-check), Apple refused the key access to cloud-managed distribution certificates. Admin keys have that access by default, but an Admin key is a powerful credential to give a CI job.
 2. **Automatic signing with the API key and a stored distribution certificate.** With an Apple Distribution identity in the job's keychain, the export may not need cloud signing, and a key with fewer permissions may be enough. This needs a trial as part of SG1.
 3. **Manual signing with profiles managed by `rt` (SG2).** `rt` creates App Store profiles through the App Store Connect API and exports with them. This is the most work, so it is a fallback.
 

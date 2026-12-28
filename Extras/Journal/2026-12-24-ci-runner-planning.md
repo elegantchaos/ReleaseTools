@@ -19,3 +19,7 @@ Automatic signing is preferred. Manual signing is acceptable only if profile man
 - Do iOS simulator tests work from a LaunchDaemon?
 
 New items: [CI1](../Work/CI1%20Runner%20Without%20a%20Login%20Session.md), [CI2](../Work/CI2%20Release%20from%20CI.md), [CI3](../Work/CI3%20UI%20Tests%20in%20a%20Virtual%20Machine.md) and SG2.
+
+## Follow-Up, 2026-12-28
+
+[API key signing](2026-12-28-api-key-signing.md) is now an opt-in mode in `rt`. Apple refused the tested key access to cloud-managed distribution certificates, so SG1 is parked until an authorised key is available. The plan, CI2 and SG2 now reflect this. The question about using a stored distribution certificate with a lesser key is still open.
