@@ -10,18 +10,31 @@ import Testing
 
 /// Exercises the release CLI with local stand-ins for Apple's tools.
 struct SigningTests {
-  /// Both provisioning steps and the uploader use the same configured key.
-  @Test func submit() async throws {
+  /// Upload always uses the key, but provisioning needs a flag or a setting.
+  @Test(arguments: [
+    (false, [String](), false),
+    (false, ["--use-api-key-for-signing"], true),
+    (true, [], true),
+    (true, ["--no-use-api-key-for-signing"], false),
+  ])
+  func submit(configured: Bool, flags: [String], signsWithKey: Bool) async throws {
     let repo = try await repository()
     defer { try? FileManager.default.removeItem(at: repo.url) }
     let key = repo.url.appending(path: "private_keys/AuthKey_TEST.p8")
-    try FileManager.default.createDirectory(at: key.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try Data().write(to: key)
+    if signsWithKey {
+      try FileManager.default.createDirectory(at: key.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try Data().write(to: key)
+    }
     let archive = repo.url.appending(path: ".build/macOS/archive.xcarchive")
     try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
     let properties = ["ApplicationPath": "Applications/Test.app", "CFBundleIdentifier": "test.app", "CFBundleVersion": "42", "CFBundleShortVersionString": "1.2.3", "Team": "TEST"]
     try PropertyListSerialization.data(fromPropertyList: ["ApplicationProperties": properties], format: .xml, options: 0).write(to: archive.appending(path: "Info.plist"))
-    await repo.checkedRT(["submit"])
+    if configured {
+      let local = repo.url.appending(path: ".rt/local")
+      try FileManager.default.createDirectory(at: local, withIntermediateDirectories: true)
+      try #"{"settings":{"useApiKeyForSigning":true}}"#.write(to: local.appending(path: "config.json"), atomically: true, encoding: .utf8)
+    }
+    await repo.checkedRT(["submit"] + flags)
     let calls = try String(contentsOf: repo.url.appending(path: "calls"), encoding: .utf8).split(separator: "\n")
     try #require(calls.count == 3)
     #expect(calls[0].contains(" archive "))
@@ -29,13 +42,21 @@ struct SigningTests {
     let expectedPath = key.resolvingSymlinksInPath().path
     for call in calls.prefix(2) {
       #expect(call.contains("-allowProvisioningUpdates"))
+      if !signsWithKey {
+        #expect(call.contains("-authenticationKey") == false)
+        continue
+      }
       #expect(try keyPath(in: call, after: "-authenticationKeyPath") == expectedPath)
       #expect(call.contains("-authenticationKeyID TEST"))
       #expect(call.contains("-authenticationKeyIssuerID ISSUER"))
     }
     #expect(calls[2].contains("--apiKey TEST"))
     #expect(calls[2].contains("--apiIssuer ISSUER"))
-    #expect(try keyPath(in: calls[2], after: "--p8-file-path") == expectedPath)
+    if !signsWithKey {
+      #expect(calls[2].contains("--p8-file-path") == false)
+    } else {
+      #expect(try keyPath(in: calls[2], after: "--p8-file-path") == expectedPath)
+    }
   }
 
   /// Compares canonical paths across the system temporary directory symlink.
@@ -50,7 +71,7 @@ struct SigningTests {
   @Test(arguments: ["archive", "export", "submit"]) func missingKey(command: String) async throws {
     let repo = try await repository()
     defer { try? FileManager.default.removeItem(at: repo.url) }
-    let result = await repo.runRT([command, "--api-key", "MISSING123"])
+    let result = await repo.runRT([command, "--use-api-key-for-signing", "--api-key", "MISSING123"])
     #expect(result.state != .succeeded)
     #expect(result.stderr.contains("AuthKey_MISSING123.p8"))
     #expect(FileManager.default.fileExists(atPath: repo.url.appending(path: "calls").path) == false)
@@ -82,11 +103,21 @@ struct SigningTests {
 }
 
 extension SigningTests {
-  /// With neither setting, standalone commands retain account-based provisioning.
-  @Test func accountProvisioning() async throws {
+  /// Explicit API signing cannot silently fall back to the Xcode account.
+  @Test func missingCredentials() async throws {
     let repo = try await repository()
     defer { try? FileManager.default.removeItem(at: repo.url) }
     try FileManager.default.removeItem(at: repo.url.appending(path: ".rt/config.json"))
+    let result = await repo.runRT(["archive", "--use-api-key-for-signing"])
+    #expect(result.state != .succeeded)
+    #expect(result.stderr.contains("both --api-key and --api-issuer"))
+    #expect(FileManager.default.fileExists(atPath: repo.url.appending(path: "calls").path) == false)
+  }
+
+  /// Standalone commands ignore upload credentials unless signing is enabled.
+  @Test func accountProvisioning() async throws {
+    let repo = try await repository()
+    defer { try? FileManager.default.removeItem(at: repo.url) }
     await repo.checkedRT(["archive"])
     await repo.checkedRT(["export"])
     let calls = try String(contentsOf: repo.url.appending(path: "calls"), encoding: .utf8)

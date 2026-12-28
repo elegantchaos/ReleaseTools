@@ -21,6 +21,9 @@ struct SubmitCommand: AsyncParsableCommand {
   /// App Store Connect API issuer selection.
   @OptionGroup() var apiIssuer: ApiIssuerOption
 
+  /// Overrides the configured Xcode authentication method.
+  @OptionGroup var signing: SigningOptions
+
   /// Target platform supplied on the command line.
   @OptionGroup() var platform: PlatformOption
 
@@ -42,6 +45,8 @@ struct SubmitCommand: AsyncParsableCommand {
       scheme: scheme,
       apiKey: apiKey,
       apiIssuer: apiIssuer,
+      signing: signing,
+      uploading: true,
       platform: platform
     )
 

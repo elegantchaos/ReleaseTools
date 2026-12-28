@@ -282,9 +282,11 @@ We support building for multiple platforms, but only one at a time. To tell rt w
 
 ## App Store Connect signing
 
-Set `settings.apiKey` (the key ID) and `settings.apiIssuer` (the issuer ID) in private configuration, or pass `--api-key` and `--api-issuer`. Command-line values override individual settings. Run `rt submit` as usual. It uses the same team API key for Xcode provisioning, automatic export and upload. Standalone `rt archive` and `rt export` use the Xcode account when neither value is set. An incomplete pair or a missing key file stops the command before it runs Xcode.
+By default, `rt archive` and `rt export` use the Xcode account. A normal `rt submit` uses the API key only for upload. Set `settings.apiKey` (key ID) and `settings.apiIssuer` (issuer ID) in private configuration or pass `--api-key` and `--api-issuer`. Supplying credentials alone leaves signing unchanged.
 
-Keep `AuthKey_<ID>.p8` out of source control. ReleaseTools selects the first readable file in `./private_keys`, `~/private_keys`, `~/.private_keys`, `~/.appstoreconnect/private_keys`, then the directory named by `API_PRIVATE_KEYS_DIR`. It passes the path to Xcode and altool. Keep command logs private because they include the path and identifiers.
+To use the upload key for Xcode provisioning and cloud signing, pass `--use-api-key-for-signing` to `archive`, `export` or `submit`. For example, `rt export --platform iOS --use-api-key-for-signing` exports an existing archive without uploading. To opt in persistently, add `"useApiKeyForSigning": true` to the `settings` object in `.rt/local/config.json`. The command line takes precedence, so `--no-use-api-key-for-signing` restores account signing for one run.
+
+With API key signing enabled, missing credentials or a missing key file stop the command before Xcode runs. Keep `AuthKey_<ID>.p8` out of source control. ReleaseTools selects the first readable file in `./private_keys`, `~/private_keys`, `~/.private_keys`, `~/.appstoreconnect/private_keys`, then the directory named by `API_PRIVATE_KEYS_DIR`. It passes the path to Xcode and, during submission, to altool. Standalone uploads and default submissions leave key discovery to altool. Keep command logs private because they include the path and identifiers.
 
 The key authenticates requests to Apple. [Cloud signing](https://developer.apple.com/videos/play/wwdc2021/10204/) uses a separate distribution certificate. Check [cloud distribution permissions](https://developer.apple.com/documentation/appstoreconnectapi/userrole) if upload works but signing fails. Admin has App Store distribution access by default. Developer ID distribution requires separate access.
 

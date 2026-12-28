@@ -39,6 +39,7 @@ struct UploadCommand: AsyncParsableCommand {
       scheme: scheme,
       apiKey: apiKey,
       apiIssuer: apiIssuer,
+      uploading: true,
       platform: platform
     )
 

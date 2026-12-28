@@ -60,6 +60,8 @@ final class ReleaseEngine {
     scheme: SchemeOption? = nil,
     apiKey: ApiKeyOption? = nil,
     apiIssuer: ApiIssuerOption? = nil,
+    signing: SigningOptions? = nil,
+    uploading: Bool = false,
     platform: PlatformOption? = nil,
     setDefaultPlatform: Bool = true
   ) async throws {
@@ -105,18 +107,22 @@ final class ReleaseEngine {
       platform: self.platform
     )
 
-    if apiKey != nil || apiIssuer != nil {
-      let settings = configReader.settings
+    let settings = configReader.settings
+    let signWithKey = signing.map { $0.useApiKeyForSigning ?? settings.useApiKeyForSigning ?? false } ?? false
+    if signWithKey || uploading {
       self.apiKey = apiKey?.key ?? settings.apiKey ?? ""
       self.apiIssuer = apiIssuer?.issuer ?? settings.apiIssuer ?? ""
       guard self.apiKey.isEmpty == self.apiIssuer.isEmpty else {
         throw Error.apiKeyAndIssuer
       }
-      apiKeyURL = self.apiKey.isEmpty ? nil : try configPaths.privateKeyURL(id: self.apiKey)
+      if signWithKey {
+        guard !self.apiKey.isEmpty else { throw Error.apiKeyAndIssuer }
+        apiKeyURL = try configPaths.privateKeyURL(id: self.apiKey)
+      }
     }
   }
 
-  /// Uses Xcode's account only when the command has no App Store Connect credentials.
+  /// Uses the Xcode account unless API key signing was explicitly enabled.
   var provisioningArguments: [String] {
     var arguments = ["-allowProvisioningUpdates"]
     if let apiKeyURL {

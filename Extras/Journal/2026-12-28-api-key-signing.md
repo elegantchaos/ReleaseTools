@@ -15,3 +15,7 @@ Both App Store Connect exports returned exit 70. Apple's distribution logs repor
 ## Paused Pending Key Review
 
 Sam chose to keep using the released signing flow with the keychain unlocked. The draft branch automatically uses configured upload credentials for provisioning, so it stays separate until the signing permissions have been checked.
+
+## Signing Becomes Opt-In
+
+The draft now keeps Xcode account provisioning by default even with upload credentials configured. Enable API key signing with `--use-api-key-for-signing` or `settings.useApiKeyForSigning`. The negative flag overrides a saved preference. CLI tests cover both opt-ins, the override and default upload behaviour. The live cloud signing permission check remains parked.
