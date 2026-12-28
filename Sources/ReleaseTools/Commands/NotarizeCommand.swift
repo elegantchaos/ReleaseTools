@@ -12,6 +12,9 @@ struct NotarizeCommand: AsyncParsableCommand {
   /// Scheme selection supplied on the command line.
   @OptionGroup() var scheme: SchemeOption
 
+  /// Credentials required by the App Store Connect request.
+  @OptionGroup var credentials: CredentialOptions
+
   /// Target platform supplied on the command line.
   @OptionGroup() var platform: PlatformOption
 
@@ -32,6 +35,7 @@ struct NotarizeCommand: AsyncParsableCommand {
     let engine = try await ReleaseEngine(
       options: options,
       scheme: scheme,
+      authentication: .required(credentials),
       platform: platform
     )
 

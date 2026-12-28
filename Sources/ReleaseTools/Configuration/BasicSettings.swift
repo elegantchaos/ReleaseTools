@@ -15,4 +15,7 @@ struct BasicSettings: Codable, Equatable {
 
   /// App Store Connect API issuer selection.
   var apiIssuer: String?
+
+  /// Whether Xcode should authenticate provisioning with the upload key.
+  var useApiKeyForSigning: Bool?
 }

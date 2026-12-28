@@ -151,3 +151,36 @@ struct ConfigTests {
     try data.write(to: url)
   }
 }
+
+extension ConfigTests {
+  /// A link to a directory is skipped, while a link to a key file is usable.
+  @Test func linkedPrivateKey() throws {
+    let root = try makeTempDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let paths = RTConfigPaths(rootURL: root, homeURL: root.appending(path: "home"), environment: [:])
+    let folder = root.appending(path: "private_keys")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let link = folder.appending(path: "AuthKey_TEST.p8")
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: root)
+    #expect(throws: RTConfigPaths.Error.self) { try paths.privateKeyURL(id: "TEST") }
+    try FileManager.default.removeItem(at: link)
+    let target = root.appending(path: "key")
+    try Data().write(to: target)
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+    #expect(try paths.privateKeyURL(id: "TEST").path == link.path)
+  }
+
+  /// The first readable file wins, including a final directory supplied by the environment.
+  @Test func keySearchOrder() throws {
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let paths = RTConfigPaths(rootURL: root, homeURL: root.appending(path: "home"), environment: ["API_PRIVATE_KEYS_DIR": "custom keys"])
+    for directory in ["custom keys", "home/.appstoreconnect/private_keys", "home/.private_keys", "home/private_keys", "private_keys"] {
+      let folder = root.appending(path: directory)
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      let file = folder.appending(path: "AuthKey_TEST.p8")
+      try Data().write(to: file)
+      #expect(try paths.privateKeyURL(id: "TEST").path == file.path)
+    }
+  }
+}

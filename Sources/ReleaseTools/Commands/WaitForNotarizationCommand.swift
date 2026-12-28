@@ -16,6 +16,9 @@ struct WaitForNotarizationCommand: AsyncParsableCommand {
       "The uuid of the notarization request. Defaults to the value previously stored by the `notarize` command."
   ) var request: String?
 
+  /// Credentials required by the App Store Connect request.
+  @OptionGroup var credentials: CredentialOptions
+
   /// Target platform supplied on the command line.
   @OptionGroup() var platform: PlatformOption
 
@@ -37,6 +40,7 @@ struct WaitForNotarizationCommand: AsyncParsableCommand {
   func run() async throws {
     let engine = try await ReleaseEngine(
       options: options,
+      authentication: .required(credentials),
       platform: platform
     )
 

@@ -15,6 +15,9 @@ struct ExportCommand: AsyncParsableCommand {
   /// Scheme selection supplied on the command line.
   @OptionGroup() var scheme: SchemeOption
 
+  /// Credentials and provisioning preference for Xcode.
+  @OptionGroup var signing: SigningOptions
+
   /// Target platform supplied on the command line.
   @OptionGroup() var platform: PlatformOption
 
@@ -34,6 +37,7 @@ struct ExportCommand: AsyncParsableCommand {
     let engine = try await ReleaseEngine(
       options: options,
       scheme: scheme,
+      authentication: .provisioning(signing),
       platform: platform
     )
 
@@ -60,11 +64,11 @@ struct ExportCommand: AsyncParsableCommand {
     engine.log("Exporting \(engine.scheme)...")
     let xcode = XCodeBuildRunner(engine: engine)
     try? FileManager.default.removeItem(at: engine.exportURL)
-    let result = xcode.run([
-      "-exportArchive", "-archivePath", engine.archiveURL.path, "-exportPath",
-      engine.exportURL.path, "-exportOptionsPlist", engine.exportOptionsURL.path,
-      "-allowProvisioningUpdates",
-    ])
+    let result = xcode.run(
+      [
+        "-exportArchive", "-archivePath", engine.archiveURL.path, "-exportPath",
+        engine.exportURL.path, "-exportOptionsPlist", engine.exportOptionsURL.path,
+      ] + engine.provisioningArguments)
 
     try await result.throwIfFailed(Error.exportFailed)
     engine.log("Exported \(engine.scheme).")
