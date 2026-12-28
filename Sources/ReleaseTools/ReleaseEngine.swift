@@ -33,10 +33,13 @@ final class ReleaseEngine {
   var scheme: String = ""
 
   /// The App Store Connect API key identifier.
-  var apiKey: String = ""
+  private(set) var apiKey = ""
 
   /// The App Store Connect API issuer identifier.
-  var apiIssuer: String = ""
+  private(set) var apiIssuer = ""
+
+  /// The file selected once for provisioning and upload.
+  private(set) var apiKeyURL: URL?
 
   /// The package name inferred from the repository directory.
   var package: String = ""
@@ -102,25 +105,28 @@ final class ReleaseEngine {
       platform: self.platform
     )
 
-    if apiKey != nil {
-      if let key = apiKey?.key ?? getSettings().apiKey {
-        self.apiKey = key
-      }
-    }
-
-    if apiIssuer != nil {
-      if let issuer = apiIssuer?.issuer ?? getSettings().apiIssuer {
-        self.apiIssuer = issuer
-      }
-    }
-
     if apiKey != nil || apiIssuer != nil {
-      // Reject partially configured App Store Connect credentials.
-      if self.apiKey.isEmpty != self.apiIssuer.isEmpty {
+      let settings = configReader.settings
+      self.apiKey = apiKey?.key ?? settings.apiKey ?? ""
+      self.apiIssuer = apiIssuer?.issuer ?? settings.apiIssuer ?? ""
+      guard self.apiKey.isEmpty == self.apiIssuer.isEmpty else {
         throw Error.apiKeyAndIssuer
       }
+      apiKeyURL = self.apiKey.isEmpty ? nil : try configPaths.privateKeyURL(id: self.apiKey)
     }
+  }
 
+  /// Uses Xcode's account only when the command has no App Store Connect credentials.
+  var provisioningArguments: [String] {
+    var arguments = ["-allowProvisioningUpdates"]
+    if let apiKeyURL {
+      arguments += [
+        "-authenticationKeyPath", apiKeyURL.path,
+        "-authenticationKeyID", apiKey,
+        "-authenticationKeyIssuerID", apiIssuer,
+      ]
+    }
+    return arguments
   }
 
   /// The compressed exported application.
@@ -287,7 +293,7 @@ extension ReleaseEngine {
               }
             }
 
-            A corresponding .p8 key file should be stored in ~/.appstoreconnect/private_keys/
+            Store AuthKey_<ID>.p8 in one of the private key directories listed in the README.
             See https://appstoreconnect.apple.com/access/api to generate a key.
             """
         case .noDefaultScheme(let platform):

@@ -1,0 +1,111 @@
+// -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+//  Created by Sam Deane on 28/12/2026.
+//  Copyright © 2026 Elegant Chaos Limited. All rights reserved.
+// -=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+import Foundation
+import Testing
+
+@testable import ReleaseTools
+
+/// Exercises the release CLI with local stand-ins for Apple's tools.
+struct SigningTests {
+  /// Both provisioning steps and the uploader use the same configured key.
+  @Test func submit() async throws {
+    let repo = try await repository()
+    defer { try? FileManager.default.removeItem(at: repo.url) }
+    let key = repo.url.appending(path: "private_keys/AuthKey_TEST.p8")
+    try FileManager.default.createDirectory(at: key.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data().write(to: key)
+    let archive = repo.url.appending(path: ".build/macOS/archive.xcarchive")
+    try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+    let properties = ["ApplicationPath": "Applications/Test.app", "CFBundleIdentifier": "test.app", "CFBundleVersion": "42", "CFBundleShortVersionString": "1.2.3", "Team": "TEST"]
+    try PropertyListSerialization.data(fromPropertyList: ["ApplicationProperties": properties], format: .xml, options: 0).write(to: archive.appending(path: "Info.plist"))
+    await repo.checkedRT(["submit"])
+    let calls = try String(contentsOf: repo.url.appending(path: "calls"), encoding: .utf8).split(separator: "\n")
+    try #require(calls.count == 3)
+    #expect(calls[0].contains(" archive "))
+    #expect(calls[1].contains("-exportArchive"))
+    let expectedPath = key.resolvingSymlinksInPath().path
+    for call in calls.prefix(2) {
+      #expect(call.contains("-allowProvisioningUpdates"))
+      #expect(try keyPath(in: call, after: "-authenticationKeyPath") == expectedPath)
+      #expect(call.contains("-authenticationKeyID TEST"))
+      #expect(call.contains("-authenticationKeyIssuerID ISSUER"))
+    }
+    #expect(calls[2].contains("--apiKey TEST"))
+    #expect(calls[2].contains("--apiIssuer ISSUER"))
+    #expect(try keyPath(in: calls[2], after: "--p8-file-path") == expectedPath)
+  }
+
+  /// Compares canonical paths across the system temporary directory symlink.
+  private func keyPath(in call: Substring, after option: String) throws -> String {
+    let arguments = call.split(separator: " ")
+    let index = try #require(arguments.firstIndex(of: Substring(option)))
+    let path = try #require(arguments.dropFirst(index + 1).first)
+    return URL(filePath: String(path)).resolvingSymlinksInPath().path
+  }
+
+  /// Missing overrides fail before launching Xcode or replacing an existing export.
+  @Test(arguments: ["archive", "export", "submit"]) func missingKey(command: String) async throws {
+    let repo = try await repository()
+    defer { try? FileManager.default.removeItem(at: repo.url) }
+    let result = await repo.runRT([command, "--api-key", "MISSING123"])
+    #expect(result.state != .succeeded)
+    #expect(result.stderr.contains("AuthKey_MISSING123.p8"))
+    #expect(FileManager.default.fileExists(atPath: repo.url.appending(path: "calls").path) == false)
+  }
+
+  /// Isolates tool discovery and project credentials for each invocation.
+  private func repository() async throws -> TestRepo {
+    let repo = try await TestRepo { root in
+      let bin = root.appending(path: "tools")
+      var environment = ProcessInfo.processInfo.environment
+      environment["PATH"] = bin.path + ":/usr/bin:/bin"
+      environment["XDG_CONFIG_HOME"] = bin.path
+      environment.removeValue(forKey: "API_PRIVATE_KEYS_DIR")
+      return environment
+    }
+    try await repo.tag(name: "v1.2.3-42")
+    let tools = repo.url.appending(path: "tools")
+    try FileManager.default.createDirectory(at: tools, withIntermediateDirectories: true)
+    for tool in ["xcodebuild", "xcrun"] {
+      let executable = tools.appending(path: tool)
+      try "#!/bin/sh\necho \"$@\" >> calls\n".write(to: executable, atomically: true, encoding: .utf8)
+      try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
+    }
+    try FileManager.default.createDirectory(at: repo.url.appending(path: "Test.xcworkspace"), withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: repo.url.appending(path: ".rt"), withIntermediateDirectories: true)
+    try #"{"defaults":{"scheme":"Test"},"settings":{"apiKey":"TEST","apiIssuer":"ISSUER"}}"#.write(to: repo.url.appending(path: ".rt/config.json"), atomically: true, encoding: .utf8)
+    return repo
+  }
+}
+
+extension SigningTests {
+  /// With neither setting, standalone commands retain account-based provisioning.
+  @Test func accountProvisioning() async throws {
+    let repo = try await repository()
+    defer { try? FileManager.default.removeItem(at: repo.url) }
+    try FileManager.default.removeItem(at: repo.url.appending(path: ".rt/config.json"))
+    await repo.checkedRT(["archive"])
+    await repo.checkedRT(["export"])
+    let calls = try String(contentsOf: repo.url.appending(path: "calls"), encoding: .utf8)
+    #expect(calls.split(separator: "\n").count == 2)
+    #expect(calls.contains("-authenticationKey") == false)
+    #expect(calls.contains("-allowProvisioningUpdates"))
+  }
+
+  /// The first readable file wins, including a final directory supplied by the environment.
+  @Test func keySearchOrder() throws {
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let paths = RTConfigPaths(rootURL: root, homeURL: root.appending(path: "home"), environment: ["API_PRIVATE_KEYS_DIR": "custom keys"])
+    for directory in ["custom keys", "home/.appstoreconnect/private_keys", "home/.private_keys", "home/private_keys", "private_keys"] {
+      let folder = root.appending(path: directory)
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      let file = folder.appending(path: "AuthKey_TEST.p8")
+      try Data().write(to: file)
+      #expect(try paths.privateKeyURL(id: "TEST").path == file.path)
+    }
+  }
+}

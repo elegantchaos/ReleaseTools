@@ -50,10 +50,14 @@ struct UploadCommand: AsyncParsableCommand {
     let archive = try engine.requireArchive()
     engine.log("Uploading \(engine.versionTag(for: archive)) to Apple Connect.")
     let xcrun = XCRunRunner(engine: engine)
-    let uploadResult = xcrun.run([
+    var arguments = [
       "altool", "--upload-app", "--apiIssuer", engine.apiIssuer, "--apiKey", engine.apiKey,
       "--file", engine.exportedPackageURL(for: archive).path, "--output-format", "json", "--type", engine.platform,
-    ])
+    ]
+    if let key = engine.apiKeyURL {
+      arguments += ["--p8-file-path", key.path]
+    }
+    let uploadResult = xcrun.run(arguments)
 
     // Preserve the upload transcript for later diagnosis.
     let stdout = await uploadResult.stdout.string
