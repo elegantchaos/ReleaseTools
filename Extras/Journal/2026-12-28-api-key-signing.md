@@ -11,3 +11,7 @@ The CLI tests substitute local tools and an archive fixture. The remaining check
 Ran the validated ReleaseTools executable from `a1a50cb` in the agent shell against Bookish `v1.0.0-294` (`776fef3d`) in an isolated worktree. Both macOS and iOS archives contained build 294 of Leaves.app, signed with Apple Development. Both passed `codesign --verify --deep --strict`. The keychain state was left alone, so this does not establish that archiving works with a locked keychain.
 
 Both App Store Connect exports returned exit 70. Apple's distribution logs reported `FORBIDDEN_ERROR` (7495) for access to cloud-managed distribution certificates. Xcode also found no usable local Mac App Distribution, Mac Installer Distribution or iOS Distribution identity. No upload was attempted. Retry export from the existing archives with an authorised key before trying another submission.
+
+## Paused Pending Key Review
+
+Sam chose to keep using the released signing flow with the keychain unlocked. The draft branch automatically uses configured upload credentials for provisioning, so it stays separate until the signing permissions have been checked.
