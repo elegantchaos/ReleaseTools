@@ -19,3 +19,9 @@ Sam chose to keep using the released signing flow with the keychain unlocked. Th
 ## Signing Becomes Opt-In
 
 The draft now keeps Xcode account provisioning by default even with upload credentials configured. Enable API key signing with `--use-api-key-for-signing` or `settings.useApiKeyForSigning`. The negative flag overrides a saved preference. CLI tests cover both opt-ins, the override and default upload behaviour. The live cloud signing permission check remains parked.
+
+## Default Export Check
+
+The validated `rt` at `1218ded` exported both saved Bookish archives from the agent shell with no signing override. The command trace showed `-allowProvisioningUpdates` without any `-authenticationKey` arguments. Both exports succeeded using Cloud Managed Apple Distribution certificates. This confirms that Xcode account authentication worked in this session. Keychain state was unchanged.
+
+Both archives remained at build 294. Xcode enabled `manageAppVersionAndBuildNumber` and reported build 295 for both exports. The iOS package also contained 295 in its app plist. Both export destinations were local and nothing was uploaded.
