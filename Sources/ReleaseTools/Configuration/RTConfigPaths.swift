@@ -5,7 +5,7 @@
 
 import Foundation
 
-/// Resolves canonical configuration file locations for project and user scopes.
+/// Locates configuration files and App Store Connect keys using one snapshot of the project root, home directory and environment.
 struct RTConfigPaths {
   /// Repository directory containing project configuration.
   let rootURL: URL
@@ -72,7 +72,7 @@ struct RTConfigPaths {
     for directory in directories {
       let url = directory.appending(component: name)
       if FileManager.default.isReadableFile(atPath: url.path),
-        try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile ?? false
+        try url.resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey]).isRegularFile ?? false
       {
         return url
       }

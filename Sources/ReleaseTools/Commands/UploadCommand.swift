@@ -12,11 +12,8 @@ struct UploadCommand: AsyncParsableCommand {
   /// Scheme selection supplied on the command line.
   @OptionGroup() var scheme: SchemeOption
 
-  /// App Store Connect API key selection.
-  @OptionGroup() var apiKey: ApiKeyOption
-
-  /// App Store Connect API issuer selection.
-  @OptionGroup() var apiIssuer: ApiIssuerOption
+  /// Credentials required by the App Store Connect request.
+  @OptionGroup var credentials: CredentialOptions
 
   /// Target platform supplied on the command line.
   @OptionGroup() var platform: PlatformOption
@@ -37,9 +34,7 @@ struct UploadCommand: AsyncParsableCommand {
     let engine = try await ReleaseEngine(
       options: options,
       scheme: scheme,
-      apiKey: apiKey,
-      apiIssuer: apiIssuer,
-      uploading: true,
+      authentication: .required(credentials),
       platform: platform
     )
 

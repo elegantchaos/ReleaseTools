@@ -15,13 +15,7 @@ struct SubmitCommand: AsyncParsableCommand {
   /// Scheme selection supplied on the command line.
   @OptionGroup() var scheme: SchemeOption
 
-  /// App Store Connect API key selection.
-  @OptionGroup() var apiKey: ApiKeyOption
-
-  /// App Store Connect API issuer selection.
-  @OptionGroup() var apiIssuer: ApiIssuerOption
-
-  /// Overrides the configured Xcode authentication method.
+  /// Credentials and provisioning preference for Xcode.
   @OptionGroup var signing: SigningOptions
 
   /// Target platform supplied on the command line.
@@ -43,10 +37,7 @@ struct SubmitCommand: AsyncParsableCommand {
     let engine = try await ReleaseEngine(
       options: options,
       scheme: scheme,
-      apiKey: apiKey,
-      apiIssuer: apiIssuer,
-      signing: signing,
-      uploading: true,
+      authentication: .submission(signing),
       platform: platform
     )
 

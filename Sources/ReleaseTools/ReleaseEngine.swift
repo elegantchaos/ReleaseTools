@@ -58,10 +58,7 @@ final class ReleaseEngine {
     root rootURL: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath),
     options: CommonOptions,
     scheme: SchemeOption? = nil,
-    apiKey: ApiKeyOption? = nil,
-    apiIssuer: ApiIssuerOption? = nil,
-    signing: SigningOptions? = nil,
-    uploading: Bool = false,
+    authentication: Authentication? = nil,
     platform: PlatformOption? = nil,
     setDefaultPlatform: Bool = true
   ) async throws {
@@ -107,18 +104,25 @@ final class ReleaseEngine {
       platform: self.platform
     )
 
+    guard let authentication else { return }
     let settings = configReader.settings
-    let signWithKey = signing.map { $0.useApiKeyForSigning ?? settings.useApiKeyForSigning ?? false } ?? false
-    if signWithKey || uploading {
-      self.apiKey = apiKey?.key ?? settings.apiKey ?? ""
-      self.apiIssuer = apiIssuer?.issuer ?? settings.apiIssuer ?? ""
-      guard self.apiKey.isEmpty == self.apiIssuer.isEmpty else {
-        throw Error.apiKeyAndIssuer
-      }
-      if signWithKey {
-        guard !self.apiKey.isEmpty else { throw Error.apiKeyAndIssuer }
-        apiKeyURL = try configPaths.privateKeyURL(id: self.apiKey)
-      }
+    let credentials: CredentialOptions
+    let signWithKey: Bool
+    switch authentication {
+      case .required(let options):
+        credentials = options
+        signWithKey = false
+      case .provisioning(let signing), .submission(let signing):
+        signWithKey = signing.useApiKeyForSigning ?? settings.useApiKeyForSigning ?? false
+        if case .provisioning = authentication, !signWithKey { return }
+        credentials = signing.credentials
+    }
+
+    apiKey = credentials.key ?? settings.apiKey ?? ""
+    apiIssuer = credentials.issuer ?? settings.apiIssuer ?? ""
+    guard !apiKey.isEmpty, !apiIssuer.isEmpty else { throw Error.apiKeyAndIssuer }
+    if signWithKey {
+      apiKeyURL = try configPaths.privateKeyURL(id: apiKey)
     }
   }
 
@@ -239,12 +243,24 @@ final class ReleaseEngine {
 }
 
 extension ReleaseEngine {
+  /// Determines when the command needs credentials and whether Xcode may use them.
+  enum Authentication {
+    /// Archive or export needs credentials only for API key provisioning.
+    case provisioning(SigningOptions)
+
+    /// Submission always needs upload credentials and can reuse them for signing.
+    case submission(SigningOptions)
+
+    /// A service request requires credentials without invoking Xcode.
+    case required(CredentialOptions)
+  }
+
   /// Common release workflow failures surfaced by the engine.
   enum Error: Swift.Error, LocalizedError, Sendable, Equatable {
     /// A command needed a workspace and no workspace could be inferred.
     case missingWorkspace
 
-    /// App Store Connect credentials were supplied incompletely.
+    /// The command requires both an API key ID and an issuer.
     case apiKeyAndIssuer
 
     /// A command needed a scheme and no default was configured.

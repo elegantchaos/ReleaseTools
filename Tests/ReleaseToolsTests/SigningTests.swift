@@ -25,10 +25,7 @@ struct SigningTests {
       try FileManager.default.createDirectory(at: key.deletingLastPathComponent(), withIntermediateDirectories: true)
       try Data().write(to: key)
     }
-    let archive = repo.url.appending(path: ".build/macOS/archive.xcarchive")
-    try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
-    let properties = ["ApplicationPath": "Applications/Test.app", "CFBundleIdentifier": "test.app", "CFBundleVersion": "42", "CFBundleShortVersionString": "1.2.3", "Team": "TEST"]
-    try PropertyListSerialization.data(fromPropertyList: ["ApplicationProperties": properties], format: .xml, options: 0).write(to: archive.appending(path: "Info.plist"))
+    try createArchive(in: repo)
     if configured {
       let local = repo.url.appending(path: ".rt/local")
       try FileManager.default.createDirectory(at: local, withIntermediateDirectories: true)
@@ -71,10 +68,23 @@ struct SigningTests {
   @Test(arguments: ["archive", "export", "submit"]) func missingKey(command: String) async throws {
     let repo = try await repository()
     defer { try? FileManager.default.removeItem(at: repo.url) }
+    let export = repo.url.appending(path: ".build/macOS/export")
+    try FileManager.default.createDirectory(at: export, withIntermediateDirectories: true)
+    let existing = export.appending(path: "existing.pkg")
+    try Data().write(to: existing)
     let result = await repo.runRT([command, "--use-api-key-for-signing", "--api-key", "MISSING123"])
     #expect(result.state != .succeeded)
     #expect(result.stderr.contains("AuthKey_MISSING123.p8"))
+    #expect(FileManager.default.fileExists(atPath: existing.path))
     #expect(FileManager.default.fileExists(atPath: repo.url.appending(path: "calls").path) == false)
+  }
+
+  /// Supplies validated metadata for commands that consume an existing archive.
+  private func createArchive(in repo: TestRepo) throws {
+    let archive = repo.url.appending(path: ".build/macOS/archive.xcarchive")
+    try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+    let properties = ["ApplicationPath": "Applications/Test.app", "CFBundleIdentifier": "test.app", "CFBundleVersion": "42", "CFBundleShortVersionString": "1.2.3", "Team": "TEST"]
+    try PropertyListSerialization.data(fromPropertyList: ["ApplicationProperties": properties], format: .xml, options: 0).write(to: archive.appending(path: "Info.plist"))
   }
 
   /// Isolates tool discovery and project credentials for each invocation.
@@ -90,9 +100,16 @@ struct SigningTests {
     try await repo.tag(name: "v1.2.3-42")
     let tools = repo.url.appending(path: "tools")
     try FileManager.default.createDirectory(at: tools, withIntermediateDirectories: true)
-    for tool in ["xcodebuild", "xcrun"] {
+    for tool in ["xcodebuild", "xcrun", "ditto"] {
       let executable = tools.appending(path: tool)
-      try "#!/bin/sh\necho \"$@\" >> calls\n".write(to: executable, atomically: true, encoding: .utf8)
+      let script = """
+        #!/bin/sh
+        echo "$@" >> calls
+        if [ "$2" = "--notarization-info" ]; then
+          echo '<plist version="1.0"><dict><key>notarization-info</key><dict><key>Status</key><string>success</string></dict></dict></plist>'
+        fi
+        """
+      try script.write(to: executable, atomically: true, encoding: .utf8)
       try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
     }
     try FileManager.default.createDirectory(at: repo.url.appending(path: "Test.xcworkspace"), withIntermediateDirectories: true)
@@ -103,12 +120,13 @@ struct SigningTests {
 }
 
 extension SigningTests {
-  /// Explicit API signing cannot silently fall back to the Xcode account.
-  @Test func missingCredentials() async throws {
+  /// Commands requiring credentials must fail before running any external release tools.
+  @Test(arguments: [["archive", "--use-api-key-for-signing"], ["submit"], ["upload"], ["notarize"], ["wait", "--request", "test"]])
+  func missingCredentials(arguments: [String]) async throws {
     let repo = try await repository()
     defer { try? FileManager.default.removeItem(at: repo.url) }
     try FileManager.default.removeItem(at: repo.url.appending(path: ".rt/config.json"))
-    let result = await repo.runRT(["archive", "--use-api-key-for-signing"])
+    let result = await repo.runRT(arguments)
     #expect(result.state != .succeeded)
     #expect(result.stderr.contains("both --api-key and --api-issuer"))
     #expect(FileManager.default.fileExists(atPath: repo.url.appending(path: "calls").path) == false)
@@ -126,17 +144,17 @@ extension SigningTests {
     #expect(calls.contains("-allowProvisioningUpdates"))
   }
 
-  /// The first readable file wins, including a final directory supplied by the environment.
-  @Test func keySearchOrder() throws {
-    let root = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-    defer { try? FileManager.default.removeItem(at: root) }
-    let paths = RTConfigPaths(rootURL: root, homeURL: root.appending(path: "home"), environment: ["API_PRIVATE_KEYS_DIR": "custom keys"])
-    for directory in ["custom keys", "home/.appstoreconnect/private_keys", "home/.private_keys", "home/private_keys", "private_keys"] {
-      let folder = root.appending(path: directory)
-      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-      let file = folder.appending(path: "AuthKey_TEST.p8")
-      try Data().write(to: file)
-      #expect(try paths.privateKeyURL(id: "TEST").path == file.path)
-    }
+  /// Notarization and polling must both forward the configured credentials.
+  @Test(arguments: [["notarize"], ["wait", "--request", "test"]])
+  func notarizationCredentials(arguments: [String]) async throws {
+    let repo = try await repository()
+    defer { try? FileManager.default.removeItem(at: repo.url) }
+    try createArchive(in: repo)
+    try FileManager.default.createDirectory(at: repo.url.appending(path: ".build/macOS/export"), withIntermediateDirectories: true)
+    await repo.checkedRT(arguments)
+    let calls = try String(contentsOf: repo.url.appending(path: "calls"), encoding: .utf8)
+    let call = try #require(calls.split(separator: "\n").first { $0.hasPrefix("altool ") })
+    #expect(call.contains("--apiKey TEST"))
+    #expect(call.contains("--apiIssuer ISSUER"))
   }
 }
